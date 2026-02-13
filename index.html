@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bit Stuffing Visualization & Educational Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .bit-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            margin: 2px;
+            border-radius: 6px;
+            font-weight: 700;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid #e2e8f0;
+            background: white;
+        }
+
+        .bit-box.active {
+            transform: translateY(-5px);
+            border-color: #3b82f6;
+            box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.5);
+        }
+
+        .bit-box.stuffed {
+            background-color: #ef4444;
+            color: white;
+            border-color: #dc2626;
+            animation: pulse 1s infinite;
+        }
+
+        .bit-box.match {
+            background-color: #fef08a;
+            border-color: #facc15;
+        }
+
+        .bit-box.destuffed {
+            background-color: #10b981;
+            color: white;
+            border-color: #059669;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .step-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #cbd5e1;
+            transition: all 0.3s;
+        }
+
+        .step-indicator.active {
+            background: #3b82f6;
+            width: 24px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 text-slate-800">
+
+    <div class="max-w-5xl mx-auto space-y-8">
+        <!-- Header -->
+        <header class="text-center space-y-2">
+            <h1 class="text-4xl font-extrabold text-slate-900 tracking-tight">Bit Stuffing Simulator</h1>
+            <p class="text-slate-500 max-w-2xl mx-auto">Master Data Link Layer synchronization by visualizing how flags are protected in binary streams.</p>
+        </header>
+
+        <!-- Main Workspace -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Controls Sidebar -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="glass-panel p-6 rounded-2xl shadow-sm space-y-4">
+                    <h2 class="text-lg font-semibold flex items-center gap-2">
+                        <i class="fas fa-cog text-blue-500"></i> Configuration
+                    </h2>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">Binary Input Stream</label>
+                        <input type="text" id="binaryInput" maxlength="32" 
+                               class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none mono text-lg tracking-widest"
+                               placeholder="e.g. 11111101"
+                               value="011111101111101">
+                        <p id="inputError" class="text-xs text-red-500 mt-1 hidden">Only 0s and 1s are allowed.</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label class="text-sm font-medium text-slate-600">Animation Speed</label>
+                            <span id="speedVal" class="text-xs font-bold text-blue-600">500ms</span>
+                        </div>
+                        <input type="range" id="speedRange" min="100" max="1500" step="100" value="500" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <div class="flex gap-2 pt-2">
+                        <button id="startBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-md active:scale-95">
+                            <i class="fas fa-play mr-2"></i> Start
+                        </button>
+                        <button id="resetBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold py-3 px-6 rounded-xl transition-all active:scale-95">
+                            <i class="fas fa-undo"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Theory Box -->
+                <div class="bg-indigo-900 text-white p-6 rounded-2xl shadow-xl space-y-4">
+                    <h3 class="text-lg font-bold flex items-center gap-2">
+                        <i class="fas fa-lightbulb text-yellow-400"></i> The Rule
+                    </h3>
+                    <p class="text-sm text-indigo-100 leading-relaxed">
+                        To avoid the receiver confusing data with the <span class="bg-indigo-800 px-1 rounded mono">01111110</span> flag, the sender inserts a <span class="text-yellow-400 font-bold">0</span> after every <span class="text-yellow-400 font-bold">five consecutive 1s</span>.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Visualizer Main -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Live Animation Area -->
+                <div class="glass-panel p-8 rounded-2xl shadow-sm min-h-[400px] flex flex-col">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-slate-800">Visualization Engine</h2>
+                        <div id="statusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 uppercase tracking-widest">Idle</div>
+                    </div>
+
+                    <!-- Visual Tracks -->
+                    <div class="space-y-12 flex-grow flex flex-col justify-center">
+                        
+                        <!-- Track 1: Original/Processing -->
+                        <div class="space-y-3">
+                            <div class="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-wider px-1">
+                                <span>Input Stream</span>
+                                <span id="counter" class="text-blue-600">Consecutive 1s: 0</span>
+                            </div>
+                            <div id="inputTrack" class="flex flex-wrap items-center min-h-[44px]">
+                                <!-- Bits generated by JS -->
+                            </div>
+                        </div>
+
+                        <!-- Track 2: Stuffed Output -->
+                        <div class="space-y-3">
+                            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">Stuffed Data (Transmitted)</div>
+                            <div id="stuffedTrack" class="flex flex-wrap items-center min-h-[44px]">
+                                <!-- Bits generated by JS -->
+                            </div>
+                        </div>
+
+                        <!-- Track 3: De-stuffed Output -->
+                        <div class="space-y-3">
+                            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">De-stuffed Data (Received)</div>
+                            <div id="destuffedTrack" class="flex flex-wrap items-center min-h-[44px]">
+                                <!-- Bits generated by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Steps Narrative -->
+                    <div id="narrative" class="mt-8 p-4 bg-blue-50 border border-blue-100 rounded-xl text-blue-800 text-sm italic text-center">
+                        Enter a binary sequence and press start to begin the process.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Documentation -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200">
+                <h4 class="font-bold text-slate-900 mb-2">Why bit stuffing?</h4>
+                <p class="text-sm text-slate-600 leading-relaxed">Frames use a special bit pattern called a 'Flag' (01111110) to mark boundaries. If the data itself contains this pattern, the receiver will prematurely end the frame. Bit stuffing prevents this pattern from appearing accidentally.</p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200">
+                <h4 class="font-bold text-slate-900 mb-2">How it works?</h4>
+                <p class="text-sm text-slate-600 leading-relaxed">The sender hardware monitors the data stream. Whenever it sees five '1's in a row, it forces a '0' bit into the stream. The receiver sees five '1's followed by a '0' and automatically removes that '0'.</p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200">
+                <h4 class="font-bold text-slate-900 mb-2">The Result</h4>
+                <p class="text-sm text-slate-600 leading-relaxed">This technique ensures <b>Transparency</b>. The physical layer can carry any bit pattern without the data link layer misinterpreting control characters as data or vice-versa.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const binaryInput = document.getElementById('binaryInput');
+        const inputError = document.getElementById('inputError');
+        const speedRange = document.getElementById('speedRange');
+        const speedVal = document.getElementById('speedVal');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const inputTrack = document.getElementById('inputTrack');
+        const stuffedTrack = document.getElementById('stuffedTrack');
+        const destuffedTrack = document.getElementById('destuffedTrack');
+        const counterDisplay = document.getElementById('counter');
+        const narrative = document.getElementById('narrative');
+        const statusBadge = document.getElementById('statusBadge');
+
+        let isRunning = false;
+        let animationTimeout = null;
+
+        // Validation
+        binaryInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            if (/[^01]/.test(val)) {
+                inputError.classList.remove('hidden');
+                startBtn.disabled = true;
+                startBtn.classList.add('opacity-50');
+            } else {
+                inputError.classList.add('hidden');
+                startBtn.disabled = false;
+                startBtn.classList.remove('opacity-50');
+                renderInitialBits();
+            }
+        });
+
+        speedRange.addEventListener('input', (e) => {
+            speedVal.innerText = `${e.target.value}ms`;
+        });
+
+        function createBit(val, type = '') {
+            const div = document.createElement('div');
+            div.className = `bit-box mono ${type}`;
+            div.innerText = val;
+            return div;
+        }
+
+        function renderInitialBits() {
+            inputTrack.innerHTML = '';
+            stuffedTrack.innerHTML = '';
+            destuffedTrack.innerHTML = '';
+            const val = binaryInput.value;
+            [...val].forEach(bit => {
+                inputTrack.appendChild(createBit(bit));
+            });
+            statusBadge.innerText = "Idle";
+            statusBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500 uppercase tracking-widest";
+        }
+
+        async function processStuffing() {
+            if (isRunning) return;
+            isRunning = true;
+            startBtn.disabled = true;
+            binaryInput.disabled = true;
+            statusBadge.innerText = "Processing...";
+            statusBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-600 uppercase tracking-widest";
+            
+            const bits = [...binaryInput.value];
+            let consecutiveOnes = 0;
+            const speed = parseInt(speedRange.value);
+
+            // Phase 1: Stuffing
+            narrative.innerText = "Phase 1: Analyzing input and stuffing bits...";
+            
+            for (let i = 0; i < bits.length; i++) {
+                const bit = bits[i];
+                const bitEls = inputTrack.children;
+                
+                // Highlight current bit
+                bitEls[i].classList.add('active');
+                if (bit === '1') {
+                    consecutiveOnes++;
+                    bitEls[i].classList.add('match');
+                } else {
+                    consecutiveOnes = 0;
+                }
+                
+                counterDisplay.innerText = `Consecutive 1s: ${consecutiveOnes}`;
+                
+                // Add to stuffed track
+                const newBit = createBit(bit);
+                stuffedTrack.appendChild(newBit);
+                
+                await new Promise(r => setTimeout(r, speed));
+
+                if (consecutiveOnes === 5) {
+                    narrative.innerText = "Five consecutive 1s detected! Stuffing a '0'...";
+                    const stuffedBit = createBit('0', 'stuffed');
+                    stuffedTrack.appendChild(stuffedBit);
+                    consecutiveOnes = 0;
+                    counterDisplay.innerText = `Consecutive 1s: 0 (Reset)`;
+                    await new Promise(r => setTimeout(r, speed * 1.5));
+                    narrative.innerText = "Continuing process...";
+                }
+                
+                bitEls[i].classList.remove('active');
+            }
+
+            // Phase 2: De-stuffing
+            statusBadge.innerText = "Receiving...";
+            statusBadge.className = "px-3 py-1 rounded-full text-xs font-bold bg-green-100 text-green-600 uppercase tracking-widest";
+            narrative.innerText = "Phase 2: Receiver removing stuffed bits...";
+            
+            const stuffedBits = [...stuffedTrack.children];
+            let rxConsecutiveOnes = 0;
+
+            for (let i = 0; i < stuffedBits.length; i++) {
+                const bitVal = stuffedBits[i].innerText;
+                stuffedBits[i].classList.add('active');
+
+                if (rxConsecutiveOnes === 5 && bitVal === '0') {
+                    narrative.innerText = "Receiver detected a stuffed '0' after five 1s. Removing it...";
+                    stuffedBits[i].classList.add('stuffed');
+                    await new Promise(r => setTimeout(r, speed * 1.2));
+                    rxConsecutiveOnes = 0;
+                } else {
+                    if (bitVal === '1') {
+                        rxConsecutiveOnes++;
+                    } else {
+                        rxConsecutiveOnes = 0;
+                    }
+                    destuffedTrack.appendChild(createBit(bitVal, 'destuffed'));
+                    await new Promise(r => setTimeout(r, speed));
+                }
+                stuffedBits[i].classList.remove('active');
+            }
+
+            narrative.innerText = "Complete! Data has been successfully recovered.";
+            statusBadge.innerText = "Finished";
+            isRunning = false;
+            startBtn.disabled = false;
+            binaryInput.disabled = false;
+        }
+
+        function reset() {
+            isRunning = false;
+            clearTimeout(animationTimeout);
+            renderInitialBits();
+            counterDisplay.innerText = "Consecutive 1s: 0";
+            narrative.innerText = "Enter a binary sequence and press start to begin the process.";
+            startBtn.disabled = false;
+            binaryInput.disabled = false;
+        }
+
+        startBtn.addEventListener('click', processStuffing);
+        resetBtn.addEventListener('click', reset);
+
+        // Init
+        renderInitialBits();
+    </script>
+</body>
+</html>
